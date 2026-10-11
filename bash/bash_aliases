@@ -54,6 +54,5 @@ alias cd5='cd ../../../../..'     # move up 5 directories
 # --------------------------
 # Program aliases
 # --------------------------
-
 alias subl='sublime'                  # open sublime {filename}
 
