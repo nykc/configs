@@ -58,6 +58,12 @@ alias eject='drutil eject'        # eject optical tray
 alias close='drutil tray close'   # close optical tray
 
 # --------------------------
+# Driftwave Project
+# --------------------------
+alias clean-driftwave="find /Volumes/MemoryAlpha/Driftwave/Music -name '.DS_Store' -type f -delete && echo 'Cleaned .DS_Store files'"alias 
+
+
+# --------------------------
 # Image Prep
 # (Resize + Strip EXIF)
 # --------------------------
