@@ -1,7 +1,7 @@
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 # Bash Aliases
 #
-# Version: 0.1.00 | 2014-10-21
+# Version: 0.2.00 | 2026-12-25
 # Author: Derek Ackley
 # Twitter: @nykc77
 # File Location: ~/.bash_aliases
@@ -11,31 +11,31 @@
 # General
 # --------------------------
 
-alias cls='clear; ls'             # clear screen and list file
+alias cls='clear; ls'             # clear screen and list files
 alias cp='cp -iv'                 # copy file interactive, verbose
-alias du='du -h'                  # disk usage
+alias du='du -h'                  # disk usage (human-readable)
 alias grep='grep -ir'             # grep interactive, recursive
 alias h='history'                 # bash history
 alias hcl='history -c; clear'     # clear history and screen
-alias mv='mv -iv'                 # move file interactive
+alias mv='mv -iv'                 # move file interactive, verbose
 alias rm='rm -i'                  # remove file interactive
-alias x='exit'                    # exit application
+alias x='exit'                    # exit shell
 
 # --------------------------
-# List aliases
+# List Aliases
 # --------------------------
 
-alias la='ls -la'                 # list in long format include (.)
+alias ls='ls -GFh'                # colorized output with type indicators
 alias ll='ls -l'                  # list in long format
-alias ls='ls -GFh'                # display slash (/) colorized output
+alias la='ls -la'                 # list in long format including dotfiles
 
 alias lk='ls -lSr'                # sort by size (small to big)
-alias lc='ls -ltcr'               # sort by change time (old to new)
-alias lu='ls -ltur'               # sort by change time (new to old)
-alias lt='ls -ltr'                # sort by date (old to new)
+alias lc='ls -ltcr'               # sort by status change time (old to new)
+alias lu='ls -ltur'               # sort by access time (new to old)
+alias lt='ls -ltr'                # sort by modification time (old to new)
 
 # --------------------------
-# Navigating directories
+# Navigating Directories
 # --------------------------
 
 alias ..='cd ..'                  # move up 1 directory
@@ -50,9 +50,101 @@ alias cd3='cd ../../..'           # move up 3 directories
 alias cd4='cd ../../../..'        # move up 4 directories
 alias cd5='cd ../../../../..'     # move up 5 directories
 
+# --------------------------
+# CD / DVD Control
+# --------------------------
+
+alias eject='drutil eject'        # eject optical tray
+alias close='drutil tray close'   # close optical tray
 
 # --------------------------
-# Program aliases
+# Image Prep
+# (Resize + Strip EXIF)
 # --------------------------
-alias subl='sublime'                  # open sublime {filename}
 
+prep_img() {
+  if [ "$#" -ne 2 ]; then
+    echo "Usage: prep_img <input-file> <output-file-path>"
+    return 1
+  fi
+
+  local src="$1"
+  local dst="$2"
+  local ext="${dst##*.}"
+  ext="$(printf '\%s' "$ext" | tr '[:upper:]' '[:lower:]')"
+
+  mkdir -p "$(dirname "$dst")"
+
+  case "$ext" in
+    jpg|jpeg)
+      sips -s format jpeg -s formatOptions 80 -Z 1600 "$src" --out "$dst" >/dev/null
+      ;;
+    png)
+      sips -s format png -Z 1600 "$src" --out "$dst" >/dev/null
+      ;;
+    webp)
+      if command -v cwebp >/dev/null 2>&1; then
+        cwebp -q 80 -resize 1600 0 "$src" -o "$dst" >/dev/null 2>&1
+      else
+        echo "cwebp not installed; falling back to PNG."
+        sips -s format png -Z 1600 "$src" --out "$dst" >/dev/null
+      fi
+      ;;
+    *)
+      sips -Z 1600 "$src" --out "$dst" >/dev/null
+      ;;
+  esac
+
+  exiftool -all= -overwrite_original "$dst" >/dev/null 2>&1 || true
+  echo "Prepared and cleaned metadata: $dst"
+}
+
+# --------------------------
+# Driftwave Music Audit
+# (Anomaly-Only FLAC Check)
+# --------------------------
+
+audit-driftwave() {
+  local root="/Volumes/MemoryAlpha/Driftwave/Music"
+  local flagged=0
+  local dir first rel aa al dt gn cp
+  local -a issues
+
+  if [ ! -d "$root" ]; then
+    echo "ERROR: Driftwave path not mounted: $root"
+    return 1
+  fi
+
+  while IFS= read -r dir; do
+    first=$(find "$dir" -maxdepth 1 -name '*.flac' -print0 | sort -z | tr '\0' '\n' | head -n 1)
+    [ -z "$first" ] && continue
+
+    rel="${dir#$root/}"
+    aa=$(metaflac --show-tag=ALBUMARTIST "$first" | cut -d= -f2-)
+    al=$(metaflac --show-tag=ALBUM "$first" | cut -d= -f2-)
+    dt=$(metaflac --show-tag=DATE "$first" | cut -d= -f2-)
+    gn=$(metaflac --show-tag=GENRE "$first" | cut -d= -f2-)
+    cp=$(metaflac --show-tag=COMPILATION "$first" | cut -d= -f2-)
+
+    issues=()
+    [ -z "$aa" ] && issues+=("NO_ALBUMARTIST")
+    [ -z "$al" ] && issues+=("NO_ALBUM")
+    [[ ! "$dt" =~ ^[0-9]{4}$ ]] && issues+=("DATE:${dt:-MISSING}")
+    case "$gn" in
+        "Rock"|"Alternative Rock"|"Hard Rock & Metal"|"Electronica"|"Hip-Hop"|"R&B"|"Pop"|"Country"|"Soundtrack"|"Jazz & Blues"|"Reggae & World"|"Acoustic & Classical") ;;
+      *) issues+=("GENRE:${gn:-MISSING}") ;;
+    esac
+    [[ "$cp" == "1" && "$rel" != Various\ Artists/* ]] && issues+=("COMPILATION=1")
+
+    if [ "${#issues[@]}" -gt 0 ]; then
+      echo "FLAG: $rel ->${issues[*]}"
+      ((flagged++))
+    fi
+  done < <(find "$root" -mindepth 2 -maxdepth 2 -type d | sort)
+
+  if [ "$flagged" -eq 0 ]; then
+    echo "All albums clean!"
+  else
+    echo "--- $flagged album(s) flagged ---"
+  fi
+}

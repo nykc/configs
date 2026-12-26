@@ -58,3 +58,4 @@ eval "$($HOME/.local/bin/mise activate bash)"
 
 # Local user bin
 export PATH="$HOME/.local/bin:$PATH"
+export PATH="/usr/local/lib/ruby/gems/4.0.0/bin:$PATH"
