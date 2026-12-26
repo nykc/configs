@@ -45,4 +45,4 @@ opt.mouse = "a"
 opt.clipboard = "unnamedplus"
 
 opt.spelllang = { "en_us" }
-opt.spellsuggest = { "best", 5 }
+opt.spellsuggest = "best"
